@@ -1,0 +1,92 @@
+AntiKickBtn.BackgroundColor3 = AntiKick_Enabled and Color3.fromRGB(0,170,0) or Color3.fromRGB(170,0,0)
+    AntiKickBtn.Text = "AntiKick: " .. (AntiKick_Enabled and "ON" or "OFF")
+    Notify("AntiKick: " .. (AntiKick_Enabled and "ON ✅" or "OFF ❌"))
+end)
+
+AntiHopBtn.MouseButton1Click:Connect(function()
+    AntiServerHop_Enabled = not AntiServerHop_Enabled
+    AntiHopBtn.BackgroundColor3 = AntiServerHop_Enabled and Color3.fromRGB(0,170,0) or Color3.fromRGB(170,0,0)
+    AntiHopBtn.Text = "AntiServerHop: " .. (AntiServerHop_Enabled and "ON" or "OFF")
+    Notify("AntiServerHop: " .. (AntiServerHop_Enabled and "ON ✅" or "OFF ❌"))
+end)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    Frame.Visible = not Frame.Visible
+end)
+
+-- ===== Hook =====
+local mt = getrawmetatable(game)
+setreadonly(mt, false)
+local oldNamecall = mt.__namecall
+local oldIndex = mt.__index
+
+mt.__namecall = function(self, ...)
+    local method = getnamecallmethod()
+    if AntiKick_Enabled and method == "Kick" then
+        Notify("⚠️ Kick Blocked")
+        return nil
+    end
+    if AntiTP_Enabled and (method == "Teleport" or method == "PivotTo" or method == "MoveTo") then
+        return nil
+    end
+    return oldNamecall(self, ...)
+end
+
+mt.__index = function(self, key)
+    if AntiKick_Enabled and tostring(self) == tostring(player) and key == "Kick" then
+        return function() 
+            Notify("⚠️ Kick Blocked (Index)")
+            return nil
+        end
+    end
+    return oldIndex(self, key)
+end
+
+setreadonly(mt, true)
+
+-- AntiServerHop
+local oldTeleport = TeleportService.Teleport
+TeleportService.Teleport = function(self, ...)
+    if AntiServerHop_Enabled then
+        Notify("⚠️ ServerHop Blocked")
+        return nil
+    end
+    return oldTeleport(self, ...)
+end
+
+-- ===== Anti Force-TP Smart (Fly Compatible) =====
+local function protectHRP()
+    local char = player.Character or player.CharacterAdded:Wait()
+    local HRP = char:WaitForChild("HumanoidRootPart")
+
+    local lastPos = HRP.Position
+    HRP:GetPropertyChangedSignal("CFrame"):Connect(function()
+        if AntiTP_Enabled then
+            local newPos = HRP.Position
+            local dist = (newPos - lastPos).Magnitude
+            if dist > 50 then
+                HRP.CFrame = CFrame.new(lastPos)
+                Notify("⚠️ Force-TP Blocked")
+            else
+                lastPos = newPos
+            end
+        else
+            lastPos = HRP.Position
+        end
+    end)
+end
+
+player.CharacterAdded:Connect(protectHRP)
+if player.Character then protectHRP() end
+
+-- Block workspace PivotTo
+local oldPivotTo = workspace.PivotTo
+workspace.PivotTo = function(self, ...)
+    if AntiTP_Enabled then
+        Notify("⚠️ PivotTo Blocked")
+        return
+    end
+    return oldPivotTo(self, ...)
+end
+
+print("[VIP Anti Menu Mobile FULL + Smart AntiTP Fly] Loaded ✅")
